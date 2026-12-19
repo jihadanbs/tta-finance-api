@@ -7,7 +7,7 @@ use axum::{
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
-use crate::{auth, receipts, state::AppState};
+use crate::{allocations, auth, receipts, state::AppState};
 
 pub fn build_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
@@ -27,6 +27,7 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::check))
         .nest("/api/v1/auth", auth::router())
+        .nest("/api/v1/allocations", allocations::router())
         .nest("/api/v1/receipts", receipts_router)
         .layer(cors)
         .layer(TraceLayer::new_for_http())
