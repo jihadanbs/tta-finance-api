@@ -23,6 +23,9 @@ pub enum AppError {
     #[error("{0}")]
     Conflict(String),
 
+    #[error("{0}")]
+    PayloadTooLarge(String),
+
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -41,16 +44,21 @@ struct ErrorBody<'a> {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, code, message) = match &self {
-            Self::Validation(msg) => (StatusCode::BAD_REQUEST, "validation error", msg.as_str()),
+            Self::Validation(msg) => (StatusCode::BAD_REQUEST, "validation_error", msg.as_str()),
             Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, "unauthorized", *msg),
             Self::Forbidden(msg) => (StatusCode::FORBIDDEN, "forbidden", *msg),
-            Self::NotFound(msg) => (StatusCode::NOT_FOUND, "not found", *msg),
+            Self::NotFound(msg) => (StatusCode::NOT_FOUND, "not_found", *msg),
             Self::Conflict(msg) => (StatusCode::CONFLICT, "conflict", msg.as_str()),
+            Self::PayloadTooLarge(msg) => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "payload_too_large",
+                msg.as_str(),
+            ),
             Self::Internal(err) => {
                 tracing::error!(error = ?err, "internal server error");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "internal error",
+                    "internal_error",
                     "an unexpected internal error occurred",
                 )
             }
