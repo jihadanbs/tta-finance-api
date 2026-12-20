@@ -1,0 +1,22 @@
+meta {
+  name: 07 - Cek Profil OB (/me)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/api/v1/auth/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+tests {
+  test("profile ob 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().email).to.equal("ob@tta.local");
+  });
+}

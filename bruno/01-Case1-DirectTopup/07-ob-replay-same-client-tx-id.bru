@@ -1,0 +1,33 @@
+meta {
+  name: 07 - [Idempotency] Replay client_tx_id Sama (200)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:json {
+  {
+    "allocation_id": "{{c1_allocation_id}}",
+    "client_tx_id": "{{c1_client_tx_id}}",
+    "tx_type": "out",
+    "category": "galon",
+    "amount": "100000.00",
+    "description": "Beli 5 galon Aqua"
+  }
+}
+
+tests {
+  test("idempotent replay returns 200 with same id", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getEnvVar("c1_tx_id"));
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 13 - Cek Saldo Akhir Case 3 (Lunas = 0)
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{base_url}}/api/v1/transactions/allocations/{{c3_allocation_id}}/summary
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+tests {
+  test("reimbursement balanced to 0", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(Number(res.getBody().disbursed_amount)).to.equal(129000);
+    expect(Number(res.getBody().approved_out)).to.equal(129000);
+    expect(Number(res.getBody().confirmed_balance)).to.equal(0);
+    expect(Number(res.getBody().available_balance)).to.equal(0);
+  });
+}

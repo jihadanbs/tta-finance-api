@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "tta-finance-api",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

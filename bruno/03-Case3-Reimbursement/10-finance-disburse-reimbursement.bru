@@ -1,0 +1,28 @@
+meta {
+  name: 10 - Finance Disburse Penggantian ke Custodian
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c3_allocation_id}}/disburse
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "note": "Penggantian talangan Rp129.000 sudah ditransfer ke Pak Paino"
+  }
+}
+
+tests {
+  test("reimbursement disbursed 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("disbursed");
+  });
+}

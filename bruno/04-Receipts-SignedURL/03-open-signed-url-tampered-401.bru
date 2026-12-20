@@ -1,0 +1,17 @@
+meta {
+  name: 03 - [Guard] Tamper Signature -> 401
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}{{signed_url}}0
+  body: none
+  auth: none
+}
+
+tests {
+  test("tampered signature rejected 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

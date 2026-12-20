@@ -1,0 +1,29 @@
+meta {
+  name: 03 - Finance Minta Revisi (needs_revision)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "needs_revision",
+    "note": "Tolong tambahkan merk sapu yang biasa dipakai biar awet"
+  }
+}
+
+tests {
+  test("status changed to needs_revision", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().allocation.status).to.equal("needs_revision");
+  });
+}

@@ -1,0 +1,33 @@
+meta {
+  name: 08 - OB Upload Nota Pembelian
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/transactions/{{c1_tx_id}}
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:multipart-form {
+  file: @file(assets/receipt-1.png)
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (res.getStatus() === 201 && data && data.id) {
+    bru.setEnvVar("c1_receipt_id", data.id);
+  }
+}
+
+tests {
+  test("purchase receipt uploaded 201", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().kind).to.equal("purchase_receipt");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 12 - Finance Verifikasi Nota 2 (Toko Bangunan)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions/{{c3_tx2_id}}/verify
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Nota kran & seal tape valid"
+  }
+}
+
+tests {
+  test("tx2 verified 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("approved");
+  });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 05 - Finance Eskalasi ke HRD (Wajib ACC HRD)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/escalate-hrd
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "note": "Perlu ACC Pak Edward karena ganti inventaris kebersihan"
+  }
+}
+
+tests {
+  test("requires_hrd_approval is true", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().requires_hrd_approval).to.equal(true);
+  });
+}

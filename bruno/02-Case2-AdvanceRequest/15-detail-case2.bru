@@ -1,0 +1,24 @@
+meta {
+  name: 15 - Cek Detail Lengkap Case 2
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{hrd_token}}
+}
+
+tests {
+  test("detail includes items, approvals, and attachments", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().items.length).to.equal(2);
+    expect(res.getBody().approvals.length).to.equal(2);
+    expect(res.getBody().attachments.length).to.equal(2);
+  });
+}

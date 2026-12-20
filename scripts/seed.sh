@@ -7,4 +7,4 @@ if [ -f .env ]; then
   set +a
 fi
 
-cargo run --bin seed
+cargo run --bin seed -- "$@"

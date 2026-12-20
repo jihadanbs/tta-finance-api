@@ -1,0 +1,28 @@
+meta {
+  name: 04 - OB Lengkapi Revisi (Balik Pending)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:json {
+  {
+    "purpose": "Pembelian alat kebersihan (sapu merk Nagata) dan galon kantor"
+  }
+}
+
+tests {
+  test("revised and returned to pending", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("pending");
+  });
+}

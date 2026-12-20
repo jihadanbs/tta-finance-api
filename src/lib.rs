@@ -6,3 +6,4 @@ pub mod receipts;
 pub mod routes;
 pub mod state;
 pub mod time;
+pub mod transactions;

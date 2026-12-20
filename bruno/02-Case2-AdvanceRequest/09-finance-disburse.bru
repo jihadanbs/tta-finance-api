@@ -1,0 +1,29 @@
+meta {
+  name: 09 - Finance Disburse ke Custodian (Tahap 2)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/disburse
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "custodian_id": "{{custodian_user_id}}",
+    "note": "Transfer Rp116.000 ke Pak Paino"
+  }
+}
+
+tests {
+  test("disbursed 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("disbursed");
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: 07 - HRD Approve (Tahap 1 - Belum Cair)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{hrd_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Disetujui HRD, silakan Finance proses pencairan"
+  }
+}
+
+tests {
+  test("approved by HRD, still not disbursed", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().allocation.status).to.equal("approved");
+    expect(Number(res.getBody().allocation.approved_amount)).to.equal(116000);
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 11 - Finance Verifikasi Nota 1 (Galon)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions/{{c3_tx1_id}}/verify
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Nota galon valid"
+  }
+}
+
+tests {
+  test("tx1 verified 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("approved");
+  });
+}

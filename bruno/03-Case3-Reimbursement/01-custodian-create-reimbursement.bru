@@ -1,0 +1,40 @@
+meta {
+  name: 01 - Custodian Buat Klaim Reimbursement
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{custodian_token}}
+}
+
+body:json {
+  {
+    "flow_type": "reimbursement",
+    "period_type": "daily",
+    "assigned_to": "{{ob_user_id}}",
+    "requires_hrd_approval": false,
+    "purpose": "Talangan darurat kran toilet bocor & galon habis saat Finance meeting"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (res.getStatus() === 201 && data && data.id) {
+    bru.setEnvVar("c3_allocation_id", data.id);
+  }
+}
+
+tests {
+  test("reimbursement created with requested_amount 0", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().flow_type).to.equal("reimbursement");
+    expect(Number(res.getBody().requested_amount)).to.equal(0);
+  });
+}

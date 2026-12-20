@@ -1,0 +1,18 @@
+meta {
+  name: 02 - Buka File Via Signed URL (Tanpa Token -> 200)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}{{signed_url}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("file served 200 with nosniff", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("x-content-type-options")).to.equal("nosniff");
+  });
+}

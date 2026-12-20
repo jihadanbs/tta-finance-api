@@ -1,0 +1,32 @@
+meta {
+  name: 03 - Login HRD (Edward Baragas)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "hrd@tta.local",
+    "password": "password123"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (data && data.access_token) {
+    bru.setEnvVar("hrd_token", data.access_token);
+  }
+}
+
+tests {
+  test("login hrd 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.role).to.equal("hrd");
+  });
+}

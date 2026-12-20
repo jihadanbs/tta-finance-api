@@ -1,0 +1,27 @@
+meta {
+  name: 02 - [Guard] Disburse Tanpa Bukti TF (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c1_allocation_id}}/disburse
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "note": "Harusnya ditolak karena belum upload transfer_proof"
+  }
+}
+
+tests {
+  test("blocked 409 without transfer_proof", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

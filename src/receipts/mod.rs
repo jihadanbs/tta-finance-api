@@ -23,6 +23,12 @@ pub fn router(max_receipt_size_bytes: usize) -> Router<AppState> {
                 .post(handlers::upload_receipt)
                 .layer(DefaultBodyLimit::max(body_limit)),
         )
+        .route(
+            "/allocations/{allocation_id}",
+            get(handlers::list_allocation_receipts)
+                .post(handlers::upload_allocation_receipt)
+                .layer(DefaultBodyLimit::max(body_limit)),
+        )
         .route("/{receipt_id}/signed-url", post(handlers::create_signed_url))
         .route("/{receipt_id}", delete(handlers::delete_receipt))
         .route("/signed/{object_key}", get(handlers::serve_signed_receipt))

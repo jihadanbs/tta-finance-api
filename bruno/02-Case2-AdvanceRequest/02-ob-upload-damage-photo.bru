@@ -1,0 +1,30 @@
+meta {
+  name: 02 - OB Upload Foto Barang Rusak (damage_photo)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/allocations/{{c2_allocation_id}}?kind=damage_photo
+  body: multipartForm
+  auth: bearer
+}
+
+params:query {
+  kind: damage_photo
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:multipart-form {
+  file: @file(assets/damage-photo.png)
+}
+
+tests {
+  test("damage_photo uploaded 201", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().kind).to.equal("damage_photo");
+  });
+}

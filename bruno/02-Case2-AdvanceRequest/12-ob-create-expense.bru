@@ -1,0 +1,50 @@
+meta {
+  name: 12 - OB Catat Pengeluaran Belanja
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:json {
+  {
+    "allocation_id": "{{c2_allocation_id}}",
+    "client_tx_id": "{{c2_client_tx_id}}",
+    "tx_type": "out",
+    "category": "kebersihan",
+    "amount": "116000.00",
+    "description": "Beli 2 sapu Nagata + 3 isi ulang galon Aqua"
+  }
+}
+
+script:pre-request {
+  function uuidv4() {
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+  bru.setEnvVar("c2_client_tx_id", uuidv4());
+}
+
+script:post-response {
+  const data = res.getBody();
+  if ((res.getStatus() === 200 || res.getStatus() === 201) && data && data.id) {
+    bru.setEnvVar("c2_tx_id", data.id);
+  }
+}
+
+tests {
+  test("transaction created 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

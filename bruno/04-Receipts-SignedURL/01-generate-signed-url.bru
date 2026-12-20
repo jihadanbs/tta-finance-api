@@ -1,0 +1,29 @@
+meta {
+  name: 01 - Generate Signed URL (Dari Nota Case 1)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/{{c1_receipt_id}}/signed-url
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (res.getStatus() === 200 && data && data.url) {
+    bru.setEnvVar("signed_url", data.url);
+  }
+}
+
+tests {
+  test("signed url generated 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().url).to.include("/api/v1/receipts/signed/");
+  });
+}

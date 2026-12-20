@@ -1,0 +1,28 @@
+meta {
+  name: 05 - [Guard] Approve Sebelum Nota 2 Diupload (409)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c3_allocation_id}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Harusnya ditolak 409 karena transaksi 2 belum ada nota"
+  }
+}
+
+tests {
+  test("blocked 409 when any reimbursement tx lacks receipt", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

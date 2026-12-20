@@ -1,0 +1,29 @@
+meta {
+  name: 09 - Finance Upload Bukti TF Penggantian
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/allocations/{{c3_allocation_id}}?kind=transfer_proof
+  body: multipartForm
+  auth: bearer
+}
+
+params:query {
+  kind: transfer_proof
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:multipart-form {
+  file: @file(assets/transfer-proof.png)
+}
+
+tests {
+  test("transfer_proof uploaded 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

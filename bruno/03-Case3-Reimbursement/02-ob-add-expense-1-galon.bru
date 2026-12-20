@@ -1,0 +1,50 @@
+meta {
+  name: 02 - OB Input Nota 1 (Galon Rp44.000)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:json {
+  {
+    "allocation_id": "{{c3_allocation_id}}",
+    "client_tx_id": "{{c3_client_tx1_id}}",
+    "tx_type": "out",
+    "category": "galon",
+    "amount": "44000.00",
+    "description": "Beli 2 galon Aqua darurat"
+  }
+}
+
+script:pre-request {
+  function uuidv4() {
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+  bru.setEnvVar("c3_client_tx1_id", uuidv4());
+}
+
+script:post-response {
+  const data = res.getBody();
+  if ((res.getStatus() === 200 || res.getStatus() === 201) && data && data.id) {
+    bru.setEnvVar("c3_tx1_id", data.id);
+  }
+}
+
+tests {
+  test("expense 1 created 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 14 - Finance Verifikasi Pengeluaran
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{base_url}}/api/v1/transactions/{{c2_tx_id}}/verify
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Nota sapu & galon sesuai"
+  }
+}
+
+tests {
+  test("transaction verified 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("approved");
+  });
+}

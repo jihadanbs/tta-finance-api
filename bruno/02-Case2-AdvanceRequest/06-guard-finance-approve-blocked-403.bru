@@ -1,0 +1,28 @@
+meta {
+  name: 06 - [Guard] Finance Bypass ACC HRD (403)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+body:json {
+  {
+    "decision": "approved",
+    "note": "Harusnya ditolak 403 karena wajib ACC HRD"
+  }
+}
+
+tests {
+  test("finance blocked 403 when requires_hrd_approval is true", function() {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

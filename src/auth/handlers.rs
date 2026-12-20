@@ -1,5 +1,9 @@
 use anyhow::Context;
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::StatusCode,
+};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::FromRow;
@@ -10,14 +14,23 @@ use crate::{
         extractor::AuthUser,
         jwt::{generate_refresh_token, hash_refresh_token},
         model::{
-            AuthTokensResponse, BootstrapAdminRequest, CreateUserRequest, LoginRequest, RefreshRequest, UserProfile, UserRole, UserRow,
+            AuthTokensResponse, BootstrapAdminRequest, CreateUserRequest, ListUsersQuery,
+            LoginRequest, RefreshRequest, UserDirectoryItem, UserDirectoryRow, UserProfile,
+            UserRole, UserRow,
         },
         password::{dummy_verify, hash_password, validate_password_strength, verify_password},
+        permissions::Permission,
     },
     error::{AppError, is_unique_violation},
     state::AppState,
     time,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LoginPortal {
+    Operational,
+    Admin,
+}
 
 #[derive(Debug, FromRow)]
 struct RefreshTokenRow {
@@ -27,7 +40,7 @@ struct RefreshTokenRow {
     revoked_at: Option<jiff_sqlx::Timestamp>,
 }
 
-/// one time bootstrap endpoint to create the very first admin account when no users exist
+/// One-time bootstrap endpoint to create the very first admin account when no users exist.
 pub async fn bootstrap_admin(
     State(state): State<AppState>,
     Json(payload): Json<BootstrapAdminRequest>,
@@ -44,7 +57,7 @@ pub async fn bootstrap_admin(
         .await
         .context("failed to start bootstrap transaction")?;
 
-    // prevent concurrent bootstrap race conditions
+    // Prevent concurrent bootstrap race conditions.
     sqlx::query("LOCK TABLE users IN EXCLUSIVE MODE")
         .execute(&mut *tx)
         .await
@@ -95,13 +108,60 @@ pub async fn bootstrap_admin(
     Ok((StatusCode::CREATED, Json(UserProfile::from(user))))
 }
 
-/// admin only endpoint for provisioning OB, HRD, Finance, or Admin accounts
+/// Lists users for dropdowns and name resolution.
+///
+/// Non-admin roles only receive active directory entries without email addresses.
+pub async fn list_users(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<ListUsersQuery>,
+) -> Result<Json<Vec<UserDirectoryItem>>, AppError> {
+    auth.require_permission(Permission::UserDirectory)?;
+
+    let is_admin = auth.role == UserRole::Admin;
+    let active_only = if is_admin {
+        query.active_only.unwrap_or(false)
+    } else {
+        true
+    };
+
+    let rows = sqlx::query_as::<_, UserDirectoryRow>(
+        r#"
+        SELECT id, full_name, email, role, is_active, created_at
+        FROM users
+        WHERE ($1::text IS NULL OR role = $1)
+          AND ($2::boolean = FALSE OR is_active = TRUE)
+        ORDER BY full_name ASC
+        "#,
+    )
+    .bind(query.role)
+    .bind(active_only)
+    .fetch_all(&state.db)
+    .await
+    .context("failed to list users")?;
+
+    let items = rows
+        .into_iter()
+        .map(|row| UserDirectoryItem::from_row(row, is_admin))
+        .collect();
+
+    Ok(Json(items))
+}
+
+/// Admin-only endpoint for provisioning OB, Custodian, HRD, Finance, or Admin accounts.
 pub async fn create_user(
     State(state): State<AppState>,
     auth: AuthUser,
     Json(payload): Json<CreateUserRequest>,
 ) -> Result<(StatusCode, Json<UserProfile>), AppError> {
-    auth.require_roles(&[UserRole::Admin])?;
+    auth.require_permission(Permission::UserManage)?;
+
+    // Only operational roles can be created.
+    if payload.role == UserRole::Admin {
+        return Err(AppError::Forbidden(
+            "only operational roles can be created",
+        ));
+    }
 
     let full_name = normalize_full_name(&payload.full_name)?;
     let email = normalize_email(&payload.email)?;
@@ -157,9 +217,28 @@ pub async fn create_user(
     Ok((StatusCode::CREATED, Json(UserProfile::from(user))))
 }
 
+/// Operational login endpoint for OB, Custodian, HRD, and Finance accounts.
+///
+/// Rejects Admin accounts with a generic 401 response to enforce strict admin separation.
 pub async fn login(
     State(state): State<AppState>,
     Json(payload): Json<LoginRequest>,
+) -> Result<Json<AuthTokensResponse>, AppError> {
+    authenticate_user(&state, payload, LoginPortal::Operational).await
+}
+
+/// Dedicated login endpoint exclusively for Super Admin accounts.
+pub async fn admin_login(
+    State(state): State<AppState>,
+    Json(payload): Json<LoginRequest>,
+) -> Result<Json<AuthTokensResponse>, AppError> {
+    authenticate_user(&state, payload, LoginPortal::Admin).await
+}
+
+async fn authenticate_user(
+    state: &AppState,
+    payload: LoginRequest,
+    portal: LoginPortal,
 ) -> Result<Json<AuthTokensResponse>, AppError> {
     let email = normalize_email(&payload.email)?;
     if payload.password.is_empty() {
@@ -183,8 +262,14 @@ pub async fn login(
         return Err(AppError::Unauthorized("invalid email or password"));
     };
 
+    // Always verify password before checking portal role to prevent timing-based role enumeration.
     let valid = verify_password(payload.password, user.password_hash.clone()).await?;
-    if !valid || !user.is_active {
+    let portal_allowed = match portal {
+        LoginPortal::Operational => user.role != UserRole::Admin,
+        LoginPortal::Admin => user.role == UserRole::Admin,
+    };
+
+    if !valid || !user.is_active || !portal_allowed {
         return Err(AppError::Unauthorized("invalid email or password"));
     }
 
@@ -192,6 +277,12 @@ pub async fn login(
     let expires_at = time::expires_after(now, state.config.jwt_refresh_ttl)?;
     let raw_refresh = generate_refresh_token();
     let refresh_hash = hash_refresh_token(&raw_refresh);
+
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .context("failed to start login transaction")?;
 
     let session_id: Uuid = sqlx::query_scalar(
         r#"
@@ -203,9 +294,27 @@ pub async fn login(
     .bind(user.id)
     .bind(&refresh_hash)
     .bind(expires_at.to_sqlx())
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await
     .context("failed to persist refresh token")?;
+
+    if portal == LoginPortal::Admin {
+        sqlx::query(
+            r#"
+            INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, metadata)
+            VALUES ($1, 'auth.admin_login', 'user', $1, $2)
+            "#,
+        )
+        .bind(user.id)
+        .bind(json!({ "session_id": session_id }))
+        .execute(&mut *tx)
+        .await
+        .context("failed to write admin login audit log")?;
+    }
+
+    tx.commit()
+        .await
+        .context("failed to commit login transaction")?;
 
     let access_token = state.jwt.issue_access_token(user.id, session_id, user.role)?;
 
@@ -250,7 +359,7 @@ pub async fn refresh(
     .context("failed to load refresh token")?
     .ok_or(AppError::Unauthorized("invalid refresh token"))?;
 
-    // refresh token reuse detection: revoke every active session for this user
+    // Refresh token reuse detection: revoke every active session for this user.
     if stored.revoked_at.is_some() {
         tracing::warn!(
             user_id = %stored.user_id,

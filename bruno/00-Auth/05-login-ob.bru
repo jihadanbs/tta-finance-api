@@ -1,0 +1,35 @@
+meta {
+  name: 05 - Login OB (Sopian Hadi)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "ob@tta.local",
+    "password": "password123"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (data && data.access_token) {
+    bru.setEnvVar("ob_token", data.access_token);
+  }
+  if (data && data.user && data.user.id) {
+    bru.setEnvVar("ob_user_id", data.user.id);
+  }
+}
+
+tests {
+  test("login ob 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.role).to.equal("ob");
+  });
+}

@@ -14,26 +14,32 @@ const DEV_USERS: &[SeedUser] = &[
     SeedUser {
         full_name: "Super Admin",
         email: "admin@tta.local",
-        password: "adminpassword123!",
+        password: "password123",
         role: UserRole::Admin,
     },
     SeedUser {
-        full_name: "HRD Manager",
+        full_name: "Edward Baragas",
         email: "hrd@tta.local",
-        password: "hrdpassword123!",
+        password: "password123",
         role: UserRole::Hrd,
     },
     SeedUser {
-        full_name: "Finance Staff",
+        full_name: "Nisa",
         email: "finance@tta.local",
-        password: "financepassword123!",
+        password: "password123",
         role: UserRole::Finance,
     },
     SeedUser {
-        full_name: "Budi OB",
+        full_name: "Sopian Hadi",
         email: "ob@tta.local",
-        password: "obpassword123!",
+        password: "password123",
         role: UserRole::Ob,
+    },
+    SeedUser {
+        full_name: "Paino",
+        email: "custodian@tta.local",
+        password: "password123",
+        role: UserRole::Custodian,
     },
 ];
 

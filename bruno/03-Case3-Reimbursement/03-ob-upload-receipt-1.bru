@@ -1,0 +1,25 @@
+meta {
+  name: 03 - OB Upload Foto Nota 1
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/transactions/{{c3_tx1_id}}
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:multipart-form {
+  file: @file(assets/receipt-1.png)
+}
+
+tests {
+  test("receipt 1 uploaded 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

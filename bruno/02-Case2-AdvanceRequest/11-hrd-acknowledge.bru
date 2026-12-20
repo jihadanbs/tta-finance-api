@@ -1,0 +1,28 @@
+meta {
+  name: 11 - HRD Tandai Diketahui (acknowledge)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c2_allocation_id}}/acknowledge
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{hrd_token}}
+}
+
+body:json {
+  {
+    "note": "Dana cair dan serah terima sudah diketahui HRD"
+  }
+}
+
+tests {
+  test("acknowledged by HRD 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().hrd_acknowledged_at).to.not.be.null;
+  });
+}

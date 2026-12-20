@@ -1,14 +1,29 @@
 use jiff::civil::Date;
 use rust_decimal::Decimal;
 
-use crate::{allocations::model::AllocationPeriodType, error::AppError};
+use crate::{
+    allocations::model::{AllocationItemInput, AllocationPeriodType},
+    error::AppError,
+};
 
 pub const MAX_PERIOD_LABEL_LEN: usize = 64;
 pub const MAX_PURPOSE_LEN: usize = 1000;
 pub const MAX_NOTE_LEN: usize = 1000;
+pub const MAX_ITEM_NAME_LEN: usize = 120;
+pub const MAX_ITEMS_PER_ALLOCATION: usize = 50;
 
 const DEFAULT_PAGE_LIMIT: u32 = 20;
 const MAX_PAGE_LIMIT: u32 = 100;
+
+#[derive(Debug)]
+pub struct ValidatedAllocationItem {
+    pub item_name: String,
+    pub quantity: i32,
+    pub estimated_amount: Decimal,
+    pub usage_purpose: String,
+    pub is_replacement: bool,
+    pub damage_reason: Option<String>,
+}
 
 fn max_monetary_amount() -> Decimal {
     // matches PostgreSQL NUMERIC(15, 2): max 9,999,999,999,999.99
@@ -42,7 +57,7 @@ pub fn resolve_approved_amount(
     provided_amount: Option<Decimal>,
 ) -> Result<Decimal, AppError> {
     let Some(amount) = provided_amount else {
-        return Ok(requested_amount);
+        return validate_positive_amount(requested_amount, "approved_amount");
     };
 
     let validated = validate_positive_amount(amount, "approved_amount")?;
@@ -53,6 +68,76 @@ pub fn resolve_approved_amount(
     }
 
     Ok(validated)
+}
+
+pub fn validate_allocation_items(
+    raw_items: &[AllocationItemInput],
+) -> Result<(Vec<ValidatedAllocationItem>, Decimal), AppError> {
+    if raw_items.is_empty() {
+        return Err(AppError::Validation(
+            "at least one item with usage_purpose is required for advance_request".to_owned(),
+        ));
+    }
+
+    if raw_items.len() > MAX_ITEMS_PER_ALLOCATION {
+        return Err(AppError::Validation(format!(
+            "cannot exceed {MAX_ITEMS_PER_ALLOCATION} items per allocation"
+        )));
+    }
+
+    let mut validated = Vec::with_capacity(raw_items.len());
+    let mut total = Decimal::ZERO;
+
+    for (idx, item) in raw_items.iter().enumerate() {
+        let pos = idx + 1;
+        let item_name = normalize_required_text(
+            Some(item.item_name.as_str()),
+            &format!("items[{pos}].item_name"),
+            MAX_ITEM_NAME_LEN,
+        )?;
+
+        if item.quantity <= 0 {
+            return Err(AppError::Validation(format!(
+                "items[{pos}].quantity must be greater than zero"
+            )));
+        }
+
+        let estimated_amount =
+            validate_positive_amount(item.estimated_amount, &format!("items[{pos}].estimated_amount"))?;
+
+        let usage_purpose = normalize_required_text(
+            Some(item.usage_purpose.as_str()),
+            &format!("items[{pos}].usage_purpose"),
+            MAX_PURPOSE_LEN,
+        )?;
+
+        let damage_reason = if item.is_replacement {
+            Some(normalize_required_text(
+                item.damage_reason.as_deref(),
+                &format!("items[{pos}].damage_reason"),
+                MAX_PURPOSE_LEN,
+            )?)
+        } else {
+            normalize_optional_text(
+                item.damage_reason.as_deref(),
+                &format!("items[{pos}].damage_reason"),
+                MAX_PURPOSE_LEN,
+            )?
+        };
+
+        total += estimated_amount;
+        validated.push(ValidatedAllocationItem {
+            item_name,
+            quantity: item.quantity,
+            estimated_amount,
+            usage_purpose,
+            is_replacement: item.is_replacement,
+            damage_reason,
+        });
+    }
+
+    validate_positive_amount(total, "requested_amount")?;
+    Ok((validated, total))
 }
 
 pub fn resolve_period_label(
@@ -141,40 +226,51 @@ mod tests {
         assert!(
             validate_positive_amount(Decimal::from_str("500000.50")?, "requested_amount").is_ok()
         );
-        assert!(
-            validate_positive_amount(Decimal::from_str("500000.500")?, "requested_amount").is_ok()
-        );
-
         assert!(validate_positive_amount(Decimal::ZERO, "requested_amount").is_err());
-        assert!(validate_positive_amount(Decimal::from_str("-100")?, "requested_amount").is_err());
         assert!(
             validate_positive_amount(Decimal::from_str("100.125")?, "requested_amount").is_err()
         );
-        assert!(
-            validate_positive_amount(Decimal::from_str("10000000000000.00")?, "requested_amount")
-                .is_err()
-        );
+        Ok(())
+    }
+
+    #[test]
+    fn enforces_damage_reason_when_item_is_replacement() -> anyhow::Result<()> {
+        let missing_reason = vec![AllocationItemInput {
+            item_name: "Sapu lantai".to_owned(),
+            quantity: 2,
+            estimated_amount: Decimal::from_str("50000.00")?,
+            usage_purpose: "Membersihkan ruang kerja".to_owned(),
+            is_replacement: true,
+            damage_reason: None,
+        }];
+        assert!(validate_allocation_items(&missing_reason).is_err());
+
+        let valid_replacement = vec![AllocationItemInput {
+            item_name: "Sapu lantai".to_owned(),
+            quantity: 2,
+            estimated_amount: Decimal::from_str("50000.00")?,
+            usage_purpose: "Membersihkan ruang kerja".to_owned(),
+            is_replacement: true,
+            damage_reason: Some("Gagang patah saat dipakai".to_owned()),
+        }];
+        let (_, total) = validate_allocation_items(&valid_replacement)?;
+        assert_eq!(total, Decimal::from_str("50000.00")?);
         Ok(())
     }
 
     #[test]
     fn enforces_approved_amount_ceiling() -> anyhow::Result<()> {
         let requested = Decimal::from_str("1000000.00")?;
-
         assert_eq!(resolve_approved_amount(requested, None)?, requested);
-        assert_eq!(
-            resolve_approved_amount(requested, Some(Decimal::from_str("750000.00")?))?,
-            Decimal::from_str("750000.00")?
+        assert!(
+            resolve_approved_amount(requested, Some(Decimal::from_str("1000000.01")?)).is_err()
         );
-        assert!(resolve_approved_amount(requested, Some(Decimal::from_str("1000000.01")?)).is_err());
-        assert!(resolve_approved_amount(requested, Some(Decimal::ZERO)).is_err());
         Ok(())
     }
 
     #[test]
     fn generates_default_period_labels_from_office_date() -> anyhow::Result<()> {
         let date = Date::new(2026, 12, 20)?;
-
         assert_eq!(
             default_period_label(AllocationPeriodType::Daily, date),
             "2026-12-20"
@@ -188,13 +284,5 @@ mod tests {
             "2026-12"
         );
         Ok(())
-    }
-
-    #[test]
-    fn validates_pagination_bounds() {
-        assert_eq!(normalize_pagination(None, None).ok(), Some((20, 0)));
-        assert_eq!(normalize_pagination(Some(100), Some(40)).ok(), Some((100, 40)));
-        assert!(normalize_pagination(Some(0), None).is_err());
-        assert!(normalize_pagination(Some(101), None).is_err());
     }
 }

@@ -1,0 +1,32 @@
+meta {
+  name: 06 - OB Upload Foto Nota 2
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/api/v1/receipts/transactions/{{c3_tx2_id}}
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:multipart-form {
+  file: @file(assets/receipt-2.png)
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (res.getStatus() === 201 && data && data.id) {
+    bru.setEnvVar("c3_receipt_id", data.id);
+  }
+}
+
+tests {
+  test("receipt 2 uploaded 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

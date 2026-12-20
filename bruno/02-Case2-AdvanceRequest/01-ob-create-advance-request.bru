@@ -1,0 +1,57 @@
+meta {
+  name: 01 - OB Ajukan Dana + Rincian Barang
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ob_token}}
+}
+
+body:json {
+  {
+    "flow_type": "advance_request",
+    "period_type": "daily",
+    "requires_hrd_approval": false,
+    "purpose": "Pembelian alat kebersihan dan galon kantor",
+    "items": [
+      {
+        "item_name": "Sapu lantai ijuk",
+        "quantity": 2,
+        "estimated_amount": "50000.00",
+        "usage_purpose": "Membersihkan ruang kerja lantai 1 & 2",
+        "is_replacement": true,
+        "damage_reason": "Gagang sapu lama patah saat dipakai"
+      },
+      {
+        "item_name": "Isi ulang galon Aqua",
+        "quantity": 3,
+        "estimated_amount": "66000.00",
+        "usage_purpose": "Air minum karyawan kantor",
+        "is_replacement": false
+      }
+    ]
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (res.getStatus() === 201 && data && data.id) {
+    bru.setEnvVar("c2_allocation_id", data.id);
+  }
+}
+
+tests {
+  test("advance_request created with auto sum 116000", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().status).to.equal("pending");
+    expect(Number(res.getBody().requested_amount)).to.equal(116000);
+    expect(res.getBody().items.length).to.equal(2);
+  });
+}

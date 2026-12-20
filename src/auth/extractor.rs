@@ -7,6 +7,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{auth::model::UserRole, error::AppError, state::AppState, time};
+use crate::auth::permissions::Permission;
 
 #[derive(Debug, Clone, Copy)]
 pub struct AuthUser {
@@ -26,6 +27,16 @@ struct ActiveSessionRow {
 impl AuthUser {
     pub fn require_roles(&self, allowed: &[UserRole]) -> Result<(), AppError> {
         if allowed.contains(&self.role) {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden(
+                "insufficient permissions for this resource",
+            ))
+        }
+    }
+
+    pub fn require_permission(&self, permission: Permission) -> Result<(), AppError> {
+        if self.role.has_permission(permission) {
             Ok(())
         } else {
             Err(AppError::Forbidden(

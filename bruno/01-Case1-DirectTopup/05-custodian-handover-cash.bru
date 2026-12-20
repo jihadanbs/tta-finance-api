@@ -1,0 +1,28 @@
+meta {
+  name: 05 - Custodian Serahkan Cash ke OB (handover)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/v1/allocations/{{c1_allocation_id}}/handover
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{custodian_token}}
+}
+
+body:json {
+  {
+    "note": "Uang cash Rp100.000 diserahkan ke Sopian Hadi"
+  }
+}
+
+tests {
+  test("handover recorded 200", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().cash_handed_over_at).to.not.be.null;
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: 07 - Finance Cek Totalan Otomatis (Rp129.000)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/api/v1/allocations/{{c3_allocation_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{finance_token}}
+}
+
+tests {
+  test("requested_amount auto-totaled to 129000", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(Number(res.getBody().requested_amount)).to.equal(129000);
+  });
+}
